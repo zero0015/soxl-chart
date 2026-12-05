@@ -2,7 +2,7 @@ name: Auto Update Chart
 
 on:
   schedule:
-    - cron: "23 * * * *"
+    - cron: "5,35 * * * *"
   workflow_dispatch:
 
 permissions:
