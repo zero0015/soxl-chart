@@ -2,7 +2,7 @@ name: Auto Update Chart
 
 on:
   schedule:
-    - cron: "10 * * * *"
+    - cron: "23 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -32,4 +32,5 @@ jobs:
           git config --local user.name "GitHub Action"
           git add index.html soxl_history.csv
           git diff --cached --quiet || git commit -m "Update chart data"
+          git pull --rebase origin main
           git push
