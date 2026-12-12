@@ -114,7 +114,7 @@ else:
 
 base_df.to_csv(CSV_FILE, index=False)
 
-# 5. 차트 생성 및 index.html 저장
+# 5. Plotly 차트 생성
 fig = make_subplots(
     rows=2,
     cols=1,
@@ -164,7 +164,7 @@ fig.update_layout(
     title=f"OKX {target_inst} (최종 갱신: {last_time_str})",
     hovermode="x unified",
     template="plotly_white",
-    height=740,
+    height=680,
     margin=dict(l=20, r=25, t=75, b=20),
     legend=dict(orientation="h", y=1.06, x=0.5, xanchor="center"),
     xaxis2=dict(rangeslider=dict(visible=True, thickness=0.05), type="date"),
@@ -174,4 +174,312 @@ fig.update_yaxes(title_text="SOXL Price ($)", row=1, col=1)
 fig.update_yaxes(title_text="Account Ratio (좌측)", row=2, col=1, secondary_y=False)
 fig.update_yaxes(title_text="Whale Position (우측)", title_font=dict(color="#d62728"), tickfont=dict(color="#d62728"), showgrid=False, row=2, col=1, secondary_y=True)
 
-fig.write_html(HTML_FILE, include_plotlyjs="cdn")
+# 6. 하단 비교 표용 JSON 데이터 직렬화
+export_df = base_df.copy()
+for col in ["Retail", "Whale_Account", "Whale_Position", "Price"]:
+    if col not in export_df.columns:
+        export_df[col] = None
+
+export_df["DateStr"] = export_df["Date"].dt.strftime("%Y-%m-%d %H:%M")
+export_df["TsMs"] = (export_df["Date"] - pd.Timestamp("1970-01-01")) // pd.Timedelta("1ms")
+history_json = export_df[["DateStr", "TsMs", "Retail", "Whale_Account", "Whale_Position"]].to_json(orient="records")
+
+chart_div = fig.to_html(full_html=False, include_plotlyjs="cdn")
+
+full_html = f"""<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <title>OKX {target_inst} 롱/숏 비율 대시보드</title>
+  <style>
+    * {{ box-sizing: border-box; }}
+    body {{
+      margin: 0;
+      padding: 8px 10px 32px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      background-color: #f8fafc;
+      color: #1e293b;
+    }}
+    .chart-wrapper {{
+      max-width: 1200px;
+      margin: 0 auto 14px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 6px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }}
+    .table-card {{
+      max-width: 1200px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }}
+    .card-header {{
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }}
+    .card-title {{
+      font-size: 16px;
+      font-weight: 700;
+      color: #0f172a;
+    }}
+    .controls {{
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }}
+    .preset-btn {{
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #334155;
+      padding: 5px 9px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }}
+    .preset-btn.active {{
+      background: #0f172a;
+      color: #ffffff;
+      border-color: #0f172a;
+    }}
+    select#time-select {{
+      padding: 6px 10px;
+      border: 1px solid #94a3b8;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      background: #ffffff;
+      color: #0f172a;
+      cursor: pointer;
+    }}
+    .table-scroll {{
+      width: 100%;
+      overflow-x: auto;
+    }}
+    table {{
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 480px;
+      font-size: 14px;
+    }}
+    th, td {{
+      padding: 11px 10px;
+      border-bottom: 1px solid #e2e8f0;
+      text-align: right;
+    }}
+    th:first-child, td:first-child {{
+      text-align: left;
+    }}
+    th {{
+      background-color: #f1f5f9;
+      color: #475569;
+      font-weight: 700;
+      font-size: 12.5px;
+    }}
+    .th-sub {{
+      display: block;
+      font-size: 11px;
+      font-weight: 500;
+      color: #64748b;
+      margin-top: 2px;
+    }}
+    .metric-name {{
+      font-weight: 700;
+      color: #0f172a;
+    }}
+    .metric-desc {{
+      display: block;
+      font-size: 11px;
+      color: #64748b;
+      margin-top: 2px;
+    }}
+    .val-main {{
+      font-weight: 700;
+      font-size: 15px;
+    }}
+    .val-sub {{
+      display: block;
+      font-size: 11px;
+      color: #64748b;
+    }}
+    .up {{
+      color: #d62728;
+      font-weight: 700;
+    }}
+    .down {{
+      color: #1f77b4;
+      font-weight: 700;
+    }}
+    .flat {{
+      color: #64748b;
+      font-weight: 600;
+    }}
+  </style>
+</head>
+<body>
+  <div class="chart-wrapper">
+    {chart_div}
+  </div>
+
+  <div class="table-card">
+    <div class="card-header">
+      <div class="card-title">세력별 롱/숏 비율 시점 비교</div>
+      <div class="controls">
+        <button class="preset-btn" data-hours="1">1시간 전</button>
+        <button class="preset-btn" data-hours="6">6시간 전</button>
+        <button class="preset-btn" data-hours="12">12시간 전</button>
+        <button class="preset-btn active" data-hours="24">24시간 전</button>
+        <button class="preset-btn" data-hours="72">3일 전</button>
+        <button class="preset-btn" data-hours="168">7일 전</button>
+        <select id="time-select" aria-label="비교 시간 선택"></select>
+      </div>
+    </div>
+
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>지표</th>
+            <th>현재 값<span class="th-sub" id="latest-time-label">-</span></th>
+            <th>비교 시점 값<span class="th-sub" id="compare-time-label">-</span></th>
+            <th>변화 (차이 / %)</th>
+          </tr>
+        </thead>
+        <tbody id="comparison-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const historyData = {history_json};
+    const metrics = [
+      {{ key: "Retail", label: "Retail", desc: "전체 계정 롱/숏 비율", digits: 2, color: "#1f77b4" }},
+      {{ key: "Whale_Account", label: "Whale Account", desc: "상위 5% 계정 비율", digits: 2, color: "#9467bd" }},
+      {{ key: "Whale_Position", label: "Whale Position", desc: "상위 5% 포지션 규모 비율", digits: 3, color: "#d62728" }}
+    ];
+
+    const selectEl = document.getElementById("time-select");
+    const tbodyEl = document.getElementById("comparison-tbody");
+    const latestLabelEl = document.getElementById("latest-time-label");
+    const compareLabelEl = document.getElementById("compare-time-label");
+    const presetBtns = document.querySelectorAll(".preset-btn");
+
+    function findClosestIndex(targetTsMs) {{
+      let bestIdx = 0;
+      let minDiff = Infinity;
+      for (let i = 0; i < historyData.length; i++) {{
+        const diff = Math.abs(historyData[i].TsMs - targetTsMs);
+        if (diff < minDiff) {{
+          minDiff = diff;
+          bestIdx = i;
+        }}
+      }}
+      return bestIdx;
+    }}
+
+    function formatValueCell(val, digits) {{
+      if (val === null || val === undefined || isNaN(val)) {{
+        return '<span class="val-main">-</span>';
+      }}
+      const longPct = (val / (1 + val) * 100).toFixed(1);
+      return `<span class="val-main">${{val.toFixed(digits)}}</span><span class="val-sub">(롱 ${{longPct}}%)</span>`;
+    }}
+
+    function formatDiffCell(curr, prev, digits) {{
+      if (curr === null || prev === null || curr === undefined || prev === undefined || isNaN(curr) || isNaN(prev)) {{
+        return '<span class="flat">-</span>';
+      }}
+      const diff = curr - prev;
+      const pct = prev !== 0 ? (diff / prev) * 100 : 0;
+      const sign = diff > 0 ? "+" : "";
+      if (diff > 0) {{
+        return `<span class="up">▲ ${{sign}}${{diff.toFixed(digits)}} (${{sign}}${{pct.toFixed(2)}}%)</span>`;
+      }} else if (diff < 0) {{
+        return `<span class="down">▼ ${{diff.toFixed(digits)}} (${{pct.toFixed(2)}}%)</span>`;
+      }}
+      return `<span class="flat">0.00 (0.00%)</span>`;
+    }}
+
+    function renderTable(compareIdx) {{
+      if (!historyData.length) return;
+      const latestRow = historyData[historyData.length - 1];
+      const compareRow = historyData[compareIdx];
+
+      latestLabelEl.textContent = latestRow.DateStr + " KST";
+      compareLabelEl.textContent = compareRow.DateStr + " KST";
+
+      tbodyEl.innerHTML = metrics.map(m => {{
+        const currVal = latestRow[m.key];
+        const compVal = compareRow[m.key];
+        return `
+          <tr>
+            <td>
+              <span class="metric-name" style="color:${{m.color}};">● ${{m.label}}</span>
+              <span class="metric-desc">${{m.desc}}</span>
+            </td>
+            <td>${{formatValueCell(currVal, m.digits)}}</td>
+            <td>${{formatValueCell(compVal, m.digits)}}</td>
+            <td>${{formatDiffCell(currVal, compVal, m.digits)}}</td>
+          </tr>
+        `;
+      }}).join("");
+    }}
+
+    function init() {{
+      if (!historyData.length) return;
+      const latestRow = historyData[historyData.length - 1];
+
+      // 최신 시간부터 과거 순으로 드롭다운 옵션 생성
+      for (let i = historyData.length - 1; i >= 0; i--) {{
+        const row = historyData[i];
+        const hoursAgo = Math.round((latestRow.TsMs - row.TsMs) / (1000 * 60 * 60));
+        const opt = document.createElement("option");
+        opt.value = i;
+        opt.textContent = hoursAgo === 0
+          ? `${{row.DateStr}} (최신)`
+          : `${{row.DateStr}} (${{hoursAgo}}시간 전)`;
+        selectEl.appendChild(opt);
+      }}
+
+      // 기본값: 24시간 전 데이터 선택
+      const defaultIdx = findClosestIndex(latestRow.TsMs - 24 * 3600 * 1000);
+      selectEl.value = defaultIdx;
+      renderTable(defaultIdx);
+
+      selectEl.addEventListener("change", (e) => {{
+        presetBtns.forEach(b => b.classList.remove("active"));
+        renderTable(Number(e.target.value));
+      }});
+
+      presetBtns.forEach(btn => {{
+        btn.addEventListener("click", () => {{
+          presetBtns.forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          const hours = Number(btn.dataset.hours);
+          const targetIdx = findClosestIndex(latestRow.TsMs - hours * 3600 * 1000);
+          selectEl.value = targetIdx;
+          renderTable(targetIdx);
+        }});
+      }});
+    }}
+
+    init();
+  </script>
+</body>
+</html>
+"""
+
+with open(HTML_FILE, "w", encoding="utf-8") as f:
+    f.write(full_html)
